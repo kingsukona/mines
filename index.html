@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mines Gambling Game | Admin Control</title>
+<style>
+body { font-family: Arial,sans-serif; margin:0; padding:0; background:linear-gradient(135deg,#87CEEB,#98FB98); display:flex; flex-direction:column; align-items:center; min-height:100vh;}
+h1,h2 { color:#FF4500; text-shadow:2px 2px 4px rgba(0,0,0,0.3);}
+button { background:#4CAF50;color:white;border:none;padding:10px 20px;margin:5px;border-radius:5px; cursor:pointer;}
+button:hover{ background:#45a049; transform:scale(1.05);}
+#gameContainer, #adminPanel { display:none; flex-direction:column; align-items:center; margin-top:20px;}
+#grid { display:grid; grid-template-columns:repeat(5,60px); grid-gap:5px; margin-top:20px;}
+.cell { width:60px; height:60px; background:#EEE; display:flex; align-items:center; justify-content:center; font-weight:bold; cursor:pointer; border-radius:5px; }
+#info { margin-top:20px; color:#333;}
+table { border-collapse: collapse; margin-top:10px;}
+td, th { border:1px solid #333; padding:5px; text-align:center;}
+input, select { padding:5px; margin:5px;}
+#adminPanel { position:fixed; top:10px; right:10px; background:rgba(255,255,255,0.9); padding:10px; border-radius:8px; box-shadow:0 0 10px rgba(0,0,0,0.3);}
+</style>
+</head>
+<body>
+
+<h1>Mines Gambling Game</h1>
+
+<!-- Player Login -->
+<div id="loginPanel">
+    <h2>Player Login</h2>
+    <input type="text" id="username" placeholder="Enter Username"><br>
+    <button id="startBtn">Start Game (Deposit RS 10)</button>
+</div>
+
+<!-- Game -->
+<div id="gameContainer">
+    <h2 id="welcome"></h2>
+    <div id="grid"></div>
+    <div id="info">Coins: <span id="coins">100</span></div>
+    <button id="cashOutBtn">Cash Out</button>
+</div>
+
+<!-- Admin Panel -->
+<div id="adminPanel">
+    <h3>Admin Panel</h3>
+    <input type="password" id="adminPass" placeholder="Enter Password">
+    <button id="adminLoginBtn">Login</button>
+    <div id="adminControls" style="display:none;">
+        <h4>Players List</h4>
+        <table>
+            <thead><tr><th>Username</th><th>Deposit Pending</th><th>Withdraw Pending</th><th>Wallet</th><th>Coins</th><th>Action</th></tr></thead>
+            <tbody id="playersTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+let players = [];
+let mines = [];
+let selectedCells = [];
+let gameActive = false;
+let currentPlayer = null;
+const adminPassword = 'MuskanAwais';
+const depositAmount = 10;
+
+// --------- Player Login & Deposit ---------
+document.getElementById('startBtn').addEventListener('click', ()=>{
+    let username = document.getElementById('username').value.trim();
+    if(!username){ alert('Enter username'); return; }
+    if(players.find(p=>p.username===username)){ alert('Username exists'); return; }
+
+    let wallet = prompt('Select deposit wallet: Easypaisa or JazzCash');
+    let number = prompt('Enter your wallet number');
+    if(!wallet || !number){ alert('Wallet info required'); return; }
+
+    alert(`Deposit RS ${depositAmount} requested. Waiting admin approval.`);
+
+    const player = {username, coins:100, depositPending:true, withdrawPending:false, wallet, number, approved:false};
+    players.push(player);
+    currentPlayer = player;
+
+    document.getElementById('loginPanel').style.display='none';
+    document.getElementById('gameContainer').style.display='flex';
+    document.getElementById('welcome').innerText='Welcome '+username;
+
+    startGame();
+    updateAdminTable();
+});
+
+// --------- Admin Login ---------
+document.getElementById('adminLoginBtn').addEventListener('click', ()=>{
+    let pass = document.getElementById('adminPass').value;
+    if(pass===adminPassword){
+        document.getElementById('adminControls').style.display='block';
+        alert('Admin logged in');
+        updateAdminTable();
+    } else alert('Wrong Password');
+});
+
+// --------- Update Admin Table ---------
+function updateAdminTable(){
+    const tbody = document.getElementById('playersTable');
+    tbody.innerHTML='';
+    players.forEach((p,i)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML=`
+        <td>${p.username}</td>
+        <td>${p.depositPending?'Yes':'No'}</td>
+        <td>${p.withdrawPending?'Yes':'No'}</td>
+        <td>${p.wallet} - ${p.number}</td>
+        <td>${p.coins}</td>
+        <td>
+        ${p.depositPending?`<button onclick="approveDeposit(${i})">Approve Deposit</button>`:''}
+        ${p.withdrawPending?`<button onclick="approveWithdraw(${i})">Approve Withdraw</button>`:''}
+        </td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+// --------- Admin Actions ---------
+function approveDeposit(i){
+    players[i].depositPending=false;
+    players[i].approved=true;
+    if(players[i]===currentPlayer) gameActive=true;
+    alert(players[i].username+' deposit approved');
+    updateAdminTable();
+}
+function approveWithdraw(i){
+    players[i].withdrawPending=false;
+    alert(players[i].username+' withdrawal approved. Send money via '+players[i].wallet+' '+players[i].number);
+    updateAdminTable();
+}
+
+// --------- Mines Game ---------
+const grid = document.getElementById('grid');
+function startGame(){
+    grid.innerHTML='';
+    selectedCells=[];
+    mines=[];
+    while(mines.length<5){
+        let n = Math.floor(Math.random()*25);
+        if(!mines.includes(n)) mines.push(n);
+    }
+    for(let i=0;i<25;i++){
+        let cell = document.createElement('div');
+        cell.classList.add('cell');
+        cell.dataset.index=i;
+        cell.addEventListener('click', selectCell);
+        grid.appendChild(cell);
+    }
+    document.getElementById('coins').innerText=currentPlayer.coins;
+}
+
+function selectCell(e){
+    if(!currentPlayer.approved){ alert('Wait for admin approval'); return; }
+    let index = parseInt(e.target.dataset.index);
+    if(selectedCells.includes(index)) return;
+    selectedCells.push(index);
+
+    if(mines.includes(index)){
+        e.target.style.background='red';
+        e.target.innerText='💣';
+        alert('Boom! RS 10 deducted.');
+        currentPlayer.coins -= depositAmount;
+        document.getElementById('coins').innerText=currentPlayer.coins;
+        if(currentPlayer.coins<=0){ alert('Game Over'); gameActive=false; }
+    } else{
+        e.target.style.background='lightgreen';
+        e.target.innerText='✓';
+        currentPlayer.coins += 10;
+        document.getElementById('coins').innerText=currentPlayer.coins;
+    }
+}
+
+// --------- Cash Out ---------
+document.getElementById('cashOutBtn').addEventListener('click', ()=>{
+    if(!currentPlayer.approved){ alert('Wait for admin approval'); return; }
+    let wallet = prompt('Select withdrawal wallet: Easypaisa or JazzCash');
+    let number = prompt('Enter your wallet number');
+    if(!wallet || !number){ alert('Wallet info required'); return; }
+    currentPlayer.withdrawPending=true;
+    currentPlayer.wallet=wallet;
+    currentPlayer.number=number;
+    alert('Withdrawal request sent. Waiting admin approval.');
+    updateAdminTable();
+});
+</script>
+</body>
+</html>
